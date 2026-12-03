@@ -1,25 +1,33 @@
 name: ci
 on: [push, pull_request]
+# Runners: the self-hosted `build` Mac by default; set the repository variable USE_HOSTED_RUNNERS=true
+# to go back to GitHub-hosted runners.
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Self-hosted `build` Mac unless USE_HOSTED_RUNNERS == 'true'; fork PRs never run there.
+    if: vars.USE_HOSTED_RUNNERS == 'true' || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: secret scan (whole history)
         run: |
-          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          if [ "$RUNNER_OS" = macOS ]; then plat=darwin_arm64; else plat=linux_x64; fi
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_$plat.tar.gz" | tar -xz gitleaks
           ./gitleaks git --redact --no-banner -v
       - name: tools
         run: |
-          sudo apt-get install -y -qq zsh >/dev/null
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y -qq zsh >/dev/null; plat=linux-amd64; else plat=darwin-arm64; fi
           V=$(grep '^SINGBOX_VERSION=' lib/defaults.env | cut -d= -f2 | awk '{print $1}')
-          curl -fsSL https://github.com/SagerNet/sing-box/releases/download/v$V/sing-box-$V-linux-amd64.tar.gz | tar -xz
-          echo "SINGBOX=$PWD/sing-box-$V-linux-amd64/sing-box" >> $GITHUB_ENV
-          npm install -g --silent esbuild@0.25.10   # bundles sub/worker.js the way wrangler does (SubscriptionTest)
+          curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v$V/sing-box-$V-$plat.tar.gz" | tar -xz
+          echo "SINGBOX=$PWD/sing-box-$V-$plat/sing-box" >> "$GITHUB_ENV"
+          # bundles sub/worker.js the way wrangler does (SubscriptionTest); a prefix in RUNNER_TEMP
+          # keeps the self-hosted Mac's global npm untouched.
+          npm install -g --silent --prefix "$RUNNER_TEMP/npm" esbuild@0.25.10
+          echo "$RUNNER_TEMP/npm/bin" >> "$GITHUB_PATH"
       - name: script syntax
         run: |
           for f in lib/site.sh server/*.sh client/*/*.sh client/ios/qr.sh; do zsh -n "$f" || exit 1; done
