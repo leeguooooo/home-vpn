@@ -18,6 +18,13 @@ Mac / Windows / phone ──IPv4 :443 (UDP/TCP) ──┐
 
 Client routing: Chinese sites go direct, Claude only ever goes through the exit, everything else goes through the exit. The two HY2 nodes are picked by latency. ShadowTLS stays out of the auto group: it has the lowest latency and almost no bandwidth, so a latency test would always choose it. Design decisions and pitfalls: [docs/gotchas.md](docs/gotchas.md) (Chinese).
 
+| Machine | Start here |
+| --- | --- |
+| Always-on host | Check [requirements](#requirements), then follow [server setup](#1-server). |
+| Phone or computer connecting to it | Follow the [client guide](#2-clients) for your device. |
+
+Keep connection profiles private. Review [security](#security) before sharing diagnostic output.
+
 ## Features
 
 - **One-command server**: macOS (launchd) or Linux (systemd). It generates passwords and a self-signed certificate (clients pin its fingerprint), installs boot jobs, rotates logs daily, revokes expired accounts, maps ports over UPnP on home routers, and can keep a Cloudflare DDNS record current.
